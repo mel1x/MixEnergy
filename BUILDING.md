@@ -23,6 +23,7 @@ rewrites version-specific code before each compilation.
 | `26.1.1-neoforge` | 26.1.1 | NeoForge | 26.1.1.15-beta | 25 | `[26.1,26.1.2)` |
 | `26.1.2-neoforge` | 26.1.2 | NeoForge | 26.1.2.85 | 25 | `[26.1.2,26.2)` |
 | `26.2-neoforge` | 26.2 | NeoForge | 26.2.0.32-beta | 25 | `[26.2,26.3)` |
+| `26.3-neoforge` | 26.3 | NeoForge | 26.3.0.119 | 25 | `[26.3,26.4)` |
 
 Each row produces `mixenergy-<mod_version>+<mc>-<loader>.jar`.
 

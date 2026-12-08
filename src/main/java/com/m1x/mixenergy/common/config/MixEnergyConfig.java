@@ -212,10 +212,16 @@ public final class MixEnergyConfig {
         context.registerConfig(ModConfig.Type.COMMON, COMMON_SPEC, COMMON_FILE_NAME);
         context.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC, CLIENT_FILE_NAME);
     }
-    //?} else {
+    //?} elif <26.3 {
     /*public static void register(ModContainer container) {
         MixEnergyConfigMigration.migrate();
         container.registerConfig(ModConfig.Type.COMMON, COMMON_SPEC, COMMON_FILE_NAME);
+        container.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC, CLIENT_FILE_NAME);
+    }
+    *///?} else {
+    /*public static void register(ModContainer container) {
+        MixEnergyConfigMigration.migrate();
+        container.registerConfig(ModConfig.Type.LOCAL, COMMON_SPEC, COMMON_FILE_NAME);
         container.registerConfig(ModConfig.Type.CLIENT, CLIENT_SPEC, CLIENT_FILE_NAME);
     }
     *///?}

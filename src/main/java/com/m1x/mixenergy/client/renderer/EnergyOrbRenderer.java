@@ -59,11 +59,16 @@ public class EnergyOrbRenderer extends EntityRenderer<EnergyOrbEntity> {
             MixEnergy.id("textures/entity/energy_orb.png");
     private static final RenderType RENDER_TYPE =
             RenderTypes.itemEntityTranslucentCull(TEXTURE);
-    *///?} else {
+    *///?} elif <26.3 {
     /*private static final Identifier TEXTURE =
             MixEnergy.id("textures/entity/energy_orb.png");
     private static final RenderType RENDER_TYPE =
             RenderTypes.entityTranslucentCullItemTarget(TEXTURE);
+    *///?} else {
+    /*private static final Identifier TEXTURE =
+            MixEnergy.id("textures/entity/energy_orb.png");
+    private static final RenderType RENDER_TYPE =
+            RenderTypes.entityTranslucentCull(TEXTURE);
     *///?}
 
     private static final float SIZE = 0.1f;
@@ -211,8 +216,13 @@ public class EnergyOrbRenderer extends EntityRenderer<EnergyOrbEntity> {
     ) {
         float bob = Mth.sin(animationTicks * 0.05f) * 0.1f;
         poseStack.translate(0.0, 0.1f + bob, 0.0);
+        //? if <26.3 {
         poseStack.mulPose(cameraOrientation);
         poseStack.mulPose(Axis.YP.rotationDegrees(180.0f));
+        //?} else {
+        /*poseStack.rotate(cameraOrientation);
+        poseStack.rotateDegrees(Axis.YP, 180.0f);
+        *///?}
 
         float energyScale = Mth.clamp(
                 0.8f + Mth.sqrt(energyAmount / EnergyOrbEntity.BASE_ENERGY_AMOUNT) * 0.2f,

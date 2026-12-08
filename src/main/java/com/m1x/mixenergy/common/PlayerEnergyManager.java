@@ -509,7 +509,11 @@ public final class PlayerEnergyManager {
         )) {
             Vec3 movement = player.getDeltaMovement();
             player.setDeltaMovement(movement.x, Math.min(0.0, movement.y), movement.z);
+            //? if <26.3 {
             player.hurtMarked = true;
+            //?} else {
+            /*player.syncVelocity = true;
+            *///?}
         }
     }
 
