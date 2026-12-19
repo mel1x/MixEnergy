@@ -1,5 +1,7 @@
 package com.m1x.mixenergy.client.renderer;
 
+import static com.m1x.mixenergy.common.CompatibilityMath.clamp;
+
 import com.m1x.mixenergy.MixEnergy;
 import com.m1x.mixenergy.common.entity.EnergyOrbEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -224,7 +226,7 @@ public class EnergyOrbRenderer extends EntityRenderer<EnergyOrbEntity> {
         poseStack.rotateDegrees(Axis.YP, 180.0f);
         *///?}
 
-        float energyScale = Mth.clamp(
+        float energyScale = clamp(
                 0.8f + Mth.sqrt(energyAmount / EnergyOrbEntity.BASE_ENERGY_AMOUNT) * 0.2f,
                 1.0f,
                 1.65f

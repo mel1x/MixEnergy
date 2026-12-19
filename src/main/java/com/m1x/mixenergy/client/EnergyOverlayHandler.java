@@ -1,5 +1,7 @@
 package com.m1x.mixenergy.client;
 
+import static com.m1x.mixenergy.common.CompatibilityMath.clamp;
+
 import com.m1x.mixenergy.MixEnergy;
 import com.m1x.mixenergy.common.config.MixEnergyConfig;
 import com.m1x.mixenergy.common.PlayerEnergyManager;
@@ -44,15 +46,24 @@ import net.minecraftforge.fml.common.Mod;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 *///?}
+//? if neoforge {
+//? if <26.4 {
+/*import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+*///?} else {
+/*import net.neoforged.neoforge.client.event.RenderHudLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
+*///?}
+//?}
 //? if <1.21.2 {
 import com.mojang.blaze3d.systems.RenderSystem;
 //?} elif <1.21.6 {
 /*import net.minecraft.client.renderer.RenderType;
-*///?} else {
+*///?} elif <26.4 {
 /*import net.minecraft.client.renderer.RenderPipelines;
+*///?} else {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 
 import java.util.EnumMap;
@@ -161,7 +172,7 @@ public final class EnergyOverlayHandler {
     ) {
         setMaxEnergyValue(maxValue);
         float previous = energyValue;
-        energyValue = Mth.clamp(value, 0.0f, maxEnergyValue);
+        energyValue = clamp(value, 0.0f, maxEnergyValue);
         projectedEnergyValue = energyValue;
         serverEnergyTrendPerTick = energyTrendPerTick;
         unconfirmedPredictionTicks = 0;
@@ -233,7 +244,7 @@ public final class EnergyOverlayHandler {
         }
 
         unconfirmedPredictionTicks++;
-        projectedEnergyValue = Mth.clamp(
+        projectedEnergyValue = clamp(
                 projectedEnergyValue + trend,
                 0.0f,
                 maxEnergyValue
@@ -333,10 +344,18 @@ public final class EnergyOverlayHandler {
         render(graphics);
     }
     *///?}
-    //?} else {
+    //?} elif <26.4 {
     /*@SubscribeEvent
     public static void onRenderGuiLayer(RenderGuiLayerEvent.Post event) {
         if (!VanillaGuiLayers.HOTBAR.equals(event.getName())) {
+            return;
+        }
+        render(event.getGuiGraphics());
+    }
+    *///?} else {
+    /*@SubscribeEvent
+    public static void onRenderHudLayer(RenderHudLayerEvent.Post event) {
+        if (!VanillaHudLayers.HOTBAR.equals(event.getName())) {
             return;
         }
         render(event.getGuiGraphics());
@@ -371,7 +390,7 @@ public final class EnergyOverlayHandler {
                 BAR_TEXTURE_WIDTH,
                 (screenWidth - CENTER_WIDTH - 2 * FRAME_WIDTH - 20) / 2
         );
-        int halfWidth = Mth.clamp(
+        int halfWidth = clamp(
                 Math.round(maxEnergyValue),
                 BAR_TEXTURE_WIDTH,
                 Math.min(MAX_HALF_BAR_WIDTH, availableHalfWidth)
@@ -384,7 +403,7 @@ public final class EnergyOverlayHandler {
                 player
         );
 
-        float ratio = Mth.clamp(displayedEnergyValue / maxEnergyValue, 0.0f, 1.0f);
+        float ratio = clamp(displayedEnergyValue / maxEnergyValue, 0.0f, 1.0f);
         int filledHalfWidth = Math.round(halfWidth * ratio);
         renderAlpha = overlayAlpha;
         renderBar(
@@ -427,7 +446,7 @@ public final class EnergyOverlayHandler {
                 x,
                 y,
                 PREVIEW_HALF_WIDTH,
-                Math.round(PREVIEW_HALF_WIDTH * Mth.clamp(ratio, 0.0f, 1.0f)),
+                Math.round(PREVIEW_HALF_WIDTH * clamp(ratio, 0.0f, 1.0f)),
                 ratio >= 1.0f,
                 false
         );
@@ -495,9 +514,23 @@ public final class EnergyOverlayHandler {
                 textureHeight,
                 overlayTint()
         );
-        *///?} else {
+        *///?} elif <26.4 {
         /*graphics.blit(
                 RenderPipelines.GUI_TEXTURED,
+                texture,
+                x,
+                y,
+                (float) u,
+                (float) v,
+                width,
+                height,
+                textureWidth,
+                textureHeight,
+                overlayTint()
+        );
+        *///?} else {
+        /*graphics.blit(
+                GuiPipeline.TEXTURED,
                 texture,
                 x,
                 y,
@@ -514,7 +547,7 @@ public final class EnergyOverlayHandler {
 
     //? if >=1.21.2 {
     /*private static int overlayTint() {
-        int alpha = Mth.clamp(Math.round(renderAlpha * 255.0f), 0, 255);
+        int alpha = clamp(Math.round(renderAlpha * 255.0f), 0, 255);
         return (alpha << 24) | 0x00FFFFFF;
     }
     *///?}
@@ -770,7 +803,7 @@ public final class EnergyOverlayHandler {
 
         int rightOffset = 0;
         if (player.getVehicle() instanceof LivingEntity vehicle && vehicle.isAlive()) {
-            int vehicleHealthRows = Mth.clamp(
+            int vehicleHealthRows = clamp(
                     Mth.ceil(vehicle.getMaxHealth() / 20.0f),
                     1,
                     2

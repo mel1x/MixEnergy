@@ -26,8 +26,17 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 *///?}
+//? if neoforge {
+//? if <26.4 {
+/*import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+*///?} else {
+/*import com.m1x.mixenergy.common.entity.EnergyOrbEntity;
+import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.neoforged.neoforge.registries.RegisterEvent;
+*///?}
+//?}
 
 //? if forge {
 @Mod.EventBusSubscriber(
@@ -46,10 +55,19 @@ public final class ClientModEvents {
     private ClientModEvents() {
     }
 
+    //? if <26.4 {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(MixEnergyEntities.ENERGY_ORB.get(), EnergyOrbRenderer::new);
     }
+    //?} else {
+    /*@SubscribeEvent
+    public static void onRegisterRenderers(RegisterEvent event) {
+        EntityRendererProvider<EnergyOrbEntity> renderer = EnergyOrbRenderer::new;
+        event.register(ClientRegistries.ENTITY_RENDERER, MixEnergyEntities.ENERGY_ORB.getId(),
+                () -> renderer);
+    }
+    *///?}
 
     //? if forge {
     //? if >=1.20.5 {

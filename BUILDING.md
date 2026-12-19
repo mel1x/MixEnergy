@@ -24,12 +24,15 @@ rewrites version-specific code before each compilation.
 | `26.1.2-neoforge` | 26.1.2 | NeoForge | 26.1.2.85 | 25 | `[26.1.2,26.2)` |
 | `26.2-neoforge` | 26.2 | NeoForge | 26.2.0.32-beta | 25 | `[26.2,26.3)` |
 | `26.3-neoforge` | 26.3 | NeoForge | 26.3.0.119 | 25 | `[26.3,26.4)` |
+| `26.4-neoforge` | 26.4 | NeoForge | 26.4.0.34-beta | 25 | `[26.4,26.4.1)` |
+| `26.4.1-neoforge` | 26.4.1 | NeoForge | 26.4.1.3-beta | 25 | `[26.4.1,26.4.2)` |
 
 Each row produces `mixenergy-<mod_version>+<mc>-<loader>.jar`.
 
 Targets are grouped where Minecraft did not break mod compatibility, so one jar can cover
 several game versions. Combat Roll and Better Combat have no release for the 1.21.2–1.21.3
 and 1.21.5 lines, so their integrations are compiled out of those two targets.
+They are likewise compiled out for 26.4 and 26.4.1 until matching NeoForge builds are available.
 
 `1.21.6-neoforge` is its own target even though 1.21.6-1.21.8 share the same vanilla GUI
 rendering rewrite: NeoForge's own network payload-handler split (`PayloadRegistrar
@@ -266,3 +269,6 @@ off the compiled jars, so they are the version the change actually landed in.
 | 1.21.6 | `renderWithTooltip`/`renderWithTooltipAndSubtitles` (and, from 26.1, `extractRenderStateWithTooltipAndSubtitles`) started calling `renderBackground`/`extractBackground` themselves before invoking the screen; calling it again crashes with "Can only blur once per frame" | `MixEnergyConfigScreen` |
 | 26.1 | `LightTexture` removed | `EnergyOrbRenderer` |
 | 26.1.2 (NeoForge) | `BlockEvent.BreakEvent` became `BreakBlockEvent`; this requires separate 26.1–26.1.1 and 26.1.2 jars | `PlayerEnergyManager` |
+| 26.4 | Client registries replaced the renderer registration event; NeoForge renamed its HUD layer events | `ClientModEvents`, `EnergyOverlayHandler` |
+| 26.4 | GUI extraction reads pointer coordinates from the extractor; textured blits require `GuiPipeline` | `MixEnergyConfigScreen`, `EnergyOverlayHandler` |
+| 26.4 | `Mth.clamp` was removed and command checks moved into `CommandPermissionLevels`; float arguments require the serializable vanilla wrapper | `CompatibilityMath`, `EnergyCommands` |

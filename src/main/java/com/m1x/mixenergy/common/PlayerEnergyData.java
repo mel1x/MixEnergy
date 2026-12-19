@@ -1,7 +1,8 @@
 package com.m1x.mixenergy.common;
 
+import static com.m1x.mixenergy.common.CompatibilityMath.clamp;
+
 import com.m1x.mixenergy.common.config.MixEnergyConfig;
-import net.minecraft.util.Mth;
 //? if forge {
 import net.minecraft.nbt.CompoundTag;
 import net.minecraftforge.common.capabilities.AutoRegisterCapability;
@@ -75,7 +76,7 @@ public class PlayerEnergyData {
     }
 
     public void setEnergy(float value) {
-        energy = Mth.clamp(value, 0.0f, maxEnergy);
+        energy = clamp(value, 0.0f, maxEnergy);
     }
 
     public void setMaxEnergy(float value) {

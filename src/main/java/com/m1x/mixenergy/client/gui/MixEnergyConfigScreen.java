@@ -1,5 +1,7 @@
 package com.m1x.mixenergy.client.gui;
 
+import static com.m1x.mixenergy.common.CompatibilityMath.clamp;
+
 import com.m1x.mixenergy.MixEnergy;
 import com.m1x.mixenergy.client.EnergyOverlayHandler;
 import com.m1x.mixenergy.common.config.MixEnergyConfig;
@@ -28,7 +30,6 @@ import net.minecraft.client.gui.components.Renderable;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 //? if forge {
 import net.minecraftforge.client.ConfigScreenHandler;
 import net.minecraftforge.common.ForgeConfigSpec.BooleanValue;
@@ -480,10 +481,17 @@ public class MixEnergyConfigScreen extends Screen {
      */
     private void updateContentVisibility() {
         boolean showInterface = activeTab == Tab.INTERFACE;
+        //? if <26.4 {
         interfaceWidgets.forEach(widget ->
                 widget.visible = showInterface && intersectsViewport(widget));
         gameplayWidgets.forEach(widget ->
                 widget.visible = !showInterface && intersectsViewport(widget));
+        //?} else {
+        /*interfaceWidgets.forEach(widget ->
+                widget.setVisible(showInterface && intersectsViewport(widget)));
+        gameplayWidgets.forEach(widget ->
+                widget.setVisible(!showInterface && intersectsViewport(widget)));
+        *///?}
     }
 
     private boolean intersectsViewport(AbstractWidget widget) {
@@ -504,7 +512,7 @@ public class MixEnergyConfigScreen extends Screen {
 
     /** Jumps straight to an offset, with no easing; used when the thumb is dragged. */
     private void setScroll(double offset) {
-        scrollTarget = Mth.clamp(offset, 0.0, maxScroll());
+        scrollTarget = clamp(offset, 0.0, maxScroll());
         scrollOffset = scrollTarget;
         applyScroll();
     }
@@ -513,7 +521,7 @@ public class MixEnergyConfigScreen extends Screen {
         if (maxScroll() <= 0) {
             return false;
         }
-        scrollTarget = Mth.clamp(scrollTarget - notches * SCROLL_STEP, 0.0, maxScroll());
+        scrollTarget = clamp(scrollTarget - notches * SCROLL_STEP, 0.0, maxScroll());
         return true;
     }
 
@@ -526,7 +534,7 @@ public class MixEnergyConfigScreen extends Screen {
         long elapsed = Math.min(MAX_SCROLL_STEP_MILLIS, Math.max(0L, now - lastScrollUpdateTime));
         lastScrollUpdateTime = now;
 
-        scrollTarget = Mth.clamp(scrollTarget, 0.0, maxScroll());
+        scrollTarget = clamp(scrollTarget, 0.0, maxScroll());
         double difference = scrollTarget - scrollOffset;
         if (Math.abs(difference) <= SCROLL_SETTLE_EPSILON) {
             scrollOffset = scrollTarget;
@@ -548,7 +556,7 @@ public class MixEnergyConfigScreen extends Screen {
 
     private int thumbHeight() {
         int viewportHeight = viewportHeight();
-        return Mth.clamp(
+        return clamp(
                 viewportHeight * viewportHeight / Math.max(1, contentHeight()),
                 MIN_THUMB_HEIGHT,
                 viewportHeight
@@ -703,7 +711,7 @@ public class MixEnergyConfigScreen extends Screen {
     //? if <26 {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-    //?} else {
+    //?} elif <26.4 {
     /*@Override
     public void extractRenderState(
             GuiGraphicsExtractor graphics,
@@ -711,6 +719,12 @@ public class MixEnergyConfigScreen extends Screen {
             int mouseY,
             float partialTick
     ) {
+    *///?} else {
+    /*@Override
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
+        float partialTick = graphics.partialTicks();
     *///?}
         // Below 1.21.6 this screen still chooses its own background, so it uses
         // renderTransparentBackground: a plain full-screen dim with no world blur, meant
@@ -806,7 +820,7 @@ public class MixEnergyConfigScreen extends Screen {
             renderable.render(graphics, mouseX, mouseY, partialTick);
         }
     }
-    //?} else {
+    //?} elif <26.4 {
     /*private void renderWidgets(
             GuiGraphicsExtractor graphics,
             List<AbstractWidget> widgets,
@@ -816,6 +830,18 @@ public class MixEnergyConfigScreen extends Screen {
     ) {
         for (Renderable renderable : widgets) {
             renderable.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        }
+    }
+    *///?} else {
+    /*private void renderWidgets(
+            GuiGraphicsExtractor graphics,
+            List<AbstractWidget> widgets,
+            int mouseX,
+            int mouseY,
+            float partialTick
+    ) {
+        for (Renderable renderable : widgets) {
+            renderable.extractRenderState(graphics);
         }
     }
     *///?}
@@ -834,7 +860,7 @@ public class MixEnergyConfigScreen extends Screen {
         int thumbHeight = thumbHeight();
         int travel = viewportHeight() - thumbHeight;
         int thumbY = contentTop
-                + (int) Math.round(travel * Mth.clamp(scrollOffset / maxScroll, 0.0, 1.0));
+                + (int) Math.round(travel * clamp(scrollOffset / maxScroll, 0.0, 1.0));
 
         graphics.fill(trackX, contentTop, trackX + SCROLLBAR_WIDTH, viewportBottom, 0x66000000);
         graphics.fill(trackX, thumbY, trackX + SCROLLBAR_WIDTH, thumbY + thumbHeight, COLOR_ACCENT);
@@ -847,7 +873,11 @@ public class MixEnergyConfigScreen extends Screen {
     *///?}
         MixEnergyConfig.EnergyBarSkin selected = MixEnergyConfig.ENERGY_BAR_SKIN.get();
         skinButtons.forEach((button, skin) -> {
+            //? if <26.4 {
             if (button.visible && skin == selected) {
+            //?} else {
+            /*if (button.isVisible() && skin == selected) {
+            *///?}
                 drawSelectionBorder(graphics, button, COLOR_ACCENT);
             }
         });
@@ -1003,7 +1033,11 @@ public class MixEnergyConfigScreen extends Screen {
         MixEnergyConfig.EnergyBarPosition selected =
                 MixEnergyConfig.ENERGY_BAR_POSITION.get();
         positionButtons.forEach((button, choice) -> {
+            //? if <26.4 {
             if (!button.visible) {
+            //?} else {
+            /*if (!button.isVisible()) {
+            *///?}
                 return;
             }
 
@@ -1222,7 +1256,7 @@ public class MixEnergyConfigScreen extends Screen {
                     width,
                     ROW_HEIGHT,
                     Component.empty(),
-                    Mth.clamp(
+                    clamp(
                             MixEnergyConfig.ENERGY_REGEN_SPEED_MULTIPLIER.get()
                                     / MAX_REGEN_SPEED_MULTIPLIER,
                             0.0,
@@ -1268,7 +1302,7 @@ public class MixEnergyConfigScreen extends Screen {
         }
 
         private void setConfigValue(double configuredValue) {
-            value = Mth.clamp(
+            value = clamp(
                     configuredValue / MAX_REGEN_SPEED_MULTIPLIER,
                     0.0,
                     1.0
@@ -1285,7 +1319,7 @@ public class MixEnergyConfigScreen extends Screen {
                     width,
                     ROW_HEIGHT,
                     Component.empty(),
-                    Mth.clamp(
+                    clamp(
                             MixEnergyConfig.CONSUMABLE_ENERGY_RESTORE.get()
                                     / MAX_CONSUMABLE_ENERGY_RESTORE,
                             0.0,
@@ -1332,7 +1366,7 @@ public class MixEnergyConfigScreen extends Screen {
         }
 
         private void setConfigValue(double configuredValue) {
-            value = Mth.clamp(configuredValue / MAX_CONSUMABLE_ENERGY_RESTORE, 0.0, 1.0);
+            value = clamp(configuredValue / MAX_CONSUMABLE_ENERGY_RESTORE, 0.0, 1.0);
             updateMessage();
         }
     }
