@@ -21,6 +21,7 @@ public class PlayerEnergyData {
     private static final String MAX_ENERGY_TAG = "maxEnergy";
     private static final String LAST_ACTION_TICK_TAG = "lastActionTick";
     private static final String LAST_REGEN_TICK_TAG = "lastRegenTick";
+    private static final String MAX_ENERGY_MIGRATED_TAG = "maxEnergyMigrated";
     //?} else {
     /*/^*
      * Persistence format for the data attachment this class is stored in. The attachment
@@ -31,7 +32,8 @@ public class PlayerEnergyData {
             Codec.FLOAT.fieldOf("energy").forGetter(PlayerEnergyData::getEnergy),
             Codec.FLOAT.fieldOf("maxEnergy").forGetter(PlayerEnergyData::getMaxEnergy),
             Codec.LONG.fieldOf("lastActionTick").forGetter(PlayerEnergyData::getLastActionTick),
-            Codec.LONG.fieldOf("lastRegenTick").forGetter(PlayerEnergyData::getLastRegenTick)
+            Codec.LONG.fieldOf("lastRegenTick").forGetter(PlayerEnergyData::getLastRegenTick),
+            Codec.BOOL.optionalFieldOf("maxEnergyMigrated", false).forGetter(PlayerEnergyData::isMaxEnergyMigrated)
     ).apply(instance, PlayerEnergyData::new));
     *///?}
 
@@ -39,6 +41,7 @@ public class PlayerEnergyData {
     private float maxEnergy;
     private long lastActionTick;
     private long lastRegenTick;
+    private boolean maxEnergyMigrated;
 
     public PlayerEnergyData() {
         maxEnergy = MixEnergyConfig.DEFAULT_MAX_ENERGY.get().floatValue();
@@ -50,12 +53,14 @@ public class PlayerEnergyData {
             float energy,
             float maxEnergy,
             long lastActionTick,
-            long lastRegenTick
+            long lastRegenTick,
+            boolean maxEnergyMigrated
     ) {
         setMaxEnergy(maxEnergy);
         setEnergy(energy);
         setLastActionTick(lastActionTick);
         setLastRegenTick(lastRegenTick);
+        setMaxEnergyMigrated(maxEnergyMigrated);
     }
     *///?}
 
@@ -75,6 +80,10 @@ public class PlayerEnergyData {
         return lastRegenTick;
     }
 
+    public boolean isMaxEnergyMigrated() {
+        return maxEnergyMigrated;
+    }
+
     public void setEnergy(float value) {
         energy = clamp(value, 0.0f, maxEnergy);
     }
@@ -92,15 +101,21 @@ public class PlayerEnergyData {
         lastRegenTick = Math.max(0L, tick);
     }
 
+    public void setMaxEnergyMigrated(boolean migrated) {
+        maxEnergyMigrated = migrated;
+    }
+
     //? if forge {
     public void saveNBTData(CompoundTag tag) {
         tag.putFloat(ENERGY_TAG, energy);
         tag.putFloat(MAX_ENERGY_TAG, maxEnergy);
         tag.putLong(LAST_ACTION_TICK_TAG, lastActionTick);
         tag.putLong(LAST_REGEN_TICK_TAG, lastRegenTick);
+        tag.putBoolean(MAX_ENERGY_MIGRATED_TAG, maxEnergyMigrated);
     }
 
     public void loadNBTData(CompoundTag tag) {
+        //? if <1.21.5 {
         float loadedMaxEnergy = tag.contains(MAX_ENERGY_TAG)
                 ? tag.getFloat(MAX_ENERGY_TAG)
                 : MixEnergyConfig.DEFAULT_MAX_ENERGY.get().floatValue();
@@ -109,6 +124,19 @@ public class PlayerEnergyData {
         setEnergy(tag.contains(ENERGY_TAG) ? tag.getFloat(ENERGY_TAG) : maxEnergy);
         setLastActionTick(tag.getLong(LAST_ACTION_TICK_TAG));
         setLastRegenTick(tag.getLong(LAST_REGEN_TICK_TAG));
+        setMaxEnergyMigrated(tag.getBoolean(MAX_ENERGY_MIGRATED_TAG));
+        //?} else {
+        /*float loadedMaxEnergy = tag.getFloatOr(
+                MAX_ENERGY_TAG,
+                MixEnergyConfig.DEFAULT_MAX_ENERGY.get().floatValue()
+        );
+
+        setMaxEnergy(loadedMaxEnergy);
+        setEnergy(tag.getFloatOr(ENERGY_TAG, maxEnergy));
+        setLastActionTick(tag.getLongOr(LAST_ACTION_TICK_TAG, 0L));
+        setLastRegenTick(tag.getLongOr(LAST_REGEN_TICK_TAG, 0L));
+        setMaxEnergyMigrated(tag.getBooleanOr(MAX_ENERGY_MIGRATED_TAG, false));
+        *///?}
     }
     //?}
 
@@ -117,5 +145,6 @@ public class PlayerEnergyData {
         setEnergy(source.getEnergy());
         setLastActionTick(source.getLastActionTick());
         setLastRegenTick(source.getLastRegenTick());
+        setMaxEnergyMigrated(source.isMaxEnergyMigrated());
     }
 }

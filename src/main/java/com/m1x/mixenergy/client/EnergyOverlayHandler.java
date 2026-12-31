@@ -27,19 +27,29 @@ import net.minecraft.resources.ResourceLocation;
 *///?}
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 //? if forge {
 import net.minecraftforge.api.distmarker.Dist;
-// Forge replaced the named-overlay event with a LayeredDraw the mod registers into once,
-// in the same 1.20.5 release that reworked the vanilla GUI rendering pipeline.
+// Forge replaced the named-overlay event with a LayeredDraw in 1.20.5.
+// 1.21.6 temporarily removed AddGuiOverlayLayersEvent, so it renders via CustomizeGuiOverlayEvent.Chat.
 //? if <1.20.5 {
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-//?}
+//?} elif >=1.21.6 && <1.21.8 {
+/*import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
+*///?}
+//? if >=1.21 {
+/*import net.minecraft.client.DeltaTracker;
+*///?}
 import net.minecraftforge.event.TickEvent;
+//? if <1.21.6 {
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+//?} else {
+/*import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+*///?}
 import net.minecraftforge.fml.common.Mod;
 //?} else {
 /*import net.neoforged.api.distmarker.Dist;
@@ -103,6 +113,8 @@ public final class EnergyOverlayHandler {
      */
     private static final int PREDICTION_GRACE_TICKS = 20;
     private static final int CENTER_ANIMATION_FRAMES = 18;
+    private static final int REJECT_FEEDBACK_MILLIS = 220;
+    private static final float DEFAULT_ENERGY_VALUE = 45.0f;
 
     /** Half-bar width the config screen's skin preview is drawn at. */
     public static final int PREVIEW_HALF_WIDTH = 24;
@@ -113,27 +125,33 @@ public final class EnergyOverlayHandler {
     private static final Map<MixEnergyConfig.EnergyBarSkin, SkinTextures> SKIN_TEXTURES =
             new EnumMap<>(MixEnergyConfig.EnergyBarSkin.class);
 
-    private static float energyValue = 27.0f;
-    private static float displayedEnergyValue = 27.0f;
-    private static float projectedEnergyValue = 27.0f;
-    private static float maxEnergyValue = 27.0f;
+    private static float energyValue = DEFAULT_ENERGY_VALUE;
+    private static float displayedEnergyValue = DEFAULT_ENERGY_VALUE;
+    private static float projectedEnergyValue = DEFAULT_ENERGY_VALUE;
+    private static float maxEnergyValue = DEFAULT_ENERGY_VALUE;
     private static float serverEnergyTrendPerTick;
     private static float sprintCostPerTick = 0.25f;
     private static float swimmingCostPerTick = 0.25f;
+    private static float jumpCost;
+    private static float blockBreakCost;
     private static float overlayAlpha;
     private static long lastEnergyChangeTime = Util.getMillis();
     private static long lastAlphaUpdateTime = Util.getMillis();
     private static long lastVisualUpdateTime = Util.getMillis();
     private static long animationStartTime;
+    private static long rejectFeedbackStartMillis;
     private static boolean animating;
     private static boolean hasServerSnapshot;
     private static int unconfirmedPredictionTicks;
     /**
-     * Alpha every quad in the current draw is multiplied by. The HUD sets it from the fade
-     * and the config screen's preview draws fully opaque, so both paths share the drawing
-     * code below without either having to thread the value through every call.
+     * Color and alpha every quad in the current draw is multiplied by. The HUD sets these
+     * from fade, fatigue pulsing, and rejection flashes; the config preview always draws
+     * opaque white so it never inherits HUD feedback state.
      */
     private static float renderAlpha = 1.0f;
+    private static float renderRed = 1.0f;
+    private static float renderGreen = 1.0f;
+    private static float renderBlue = 1.0f;
 
     static {
         for (MixEnergyConfig.EnergyBarSkin skin : MixEnergyConfig.EnergyBarSkin.values()) {
@@ -162,12 +180,40 @@ public final class EnergyOverlayHandler {
         return maxEnergyValue;
     }
 
+    public static float getSprintCostPerTick() {
+        return sprintCostPerTick;
+    }
+
+    public static float getSwimmingCostPerTick() {
+        return swimmingCostPerTick;
+    }
+
+    public static float getJumpCost() {
+        return jumpCost;
+    }
+
+    public static float getBlockBreakCost() {
+        return blockBreakCost;
+    }
+
+    public static void triggerActionRejectedFeedback() {
+        long now = Util.getMillis();
+        if (rejectFeedbackStartMillis != 0L
+                && now - rejectFeedbackStartMillis < REJECT_FEEDBACK_MILLIS) {
+            return;
+        }
+        rejectFeedbackStartMillis = now;
+        lastEnergyChangeTime = now;
+    }
+
     public static void applyServerUpdate(
             float value,
             float maxValue,
             float energyTrendPerTick,
             float serverSprintCostPerTick,
             float serverSwimmingCostPerTick,
+            float serverJumpCost,
+            float serverBlockBreakCost,
             boolean instantVisual
     ) {
         setMaxEnergyValue(maxValue);
@@ -178,6 +224,8 @@ public final class EnergyOverlayHandler {
         unconfirmedPredictionTicks = 0;
         sprintCostPerTick = Math.max(0.0f, serverSprintCostPerTick);
         swimmingCostPerTick = Math.max(0.0f, serverSwimmingCostPerTick);
+        jumpCost = Math.max(0.0f, serverJumpCost);
+        blockBreakCost = Math.max(0.0f, serverBlockBreakCost);
 
         if (previous != energyValue) {
             lastEnergyChangeTime = Util.getMillis();
@@ -202,6 +250,7 @@ public final class EnergyOverlayHandler {
     }
 
     //? if forge {
+    //? if <1.21.1 {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -209,6 +258,12 @@ public final class EnergyOverlayHandler {
         }
         tick();
     }
+    //?} else {
+    /*@SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent.Post event) {
+        tick();
+    }
+    *///?}
     //?} else {
     /*@SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -222,11 +277,22 @@ public final class EnergyOverlayHandler {
      */
     private static void tick() {
         if (Minecraft.getInstance().player == null) {
-            // Leaving a world keeps the last world's values in these fields, so drop the
-            // snapshot and let the next server update be adopted as-is.
+            // Leaving a world keeps the last world's values in these fields, so reset
+            // everything before the player joins another world or server.
+            energyValue = DEFAULT_ENERGY_VALUE;
+            displayedEnergyValue = DEFAULT_ENERGY_VALUE;
+            projectedEnergyValue = DEFAULT_ENERGY_VALUE;
+            maxEnergyValue = DEFAULT_ENERGY_VALUE;
+            serverEnergyTrendPerTick = 0.0f;
+            sprintCostPerTick = 0.25f;
+            swimmingCostPerTick = 0.25f;
+            jumpCost = 0.0f;
+            blockBreakCost = 0.0f;
+            overlayAlpha = 0.0f;
             hasServerSnapshot = false;
             animating = false;
             unconfirmedPredictionTicks = 0;
+            rejectFeedbackStartMillis = 0L;
             return;
         }
 
@@ -315,10 +381,13 @@ public final class EnergyOverlayHandler {
         if (serverEnergyTrendPerTick >= 0.0f) {
             return serverEnergyTrendPerTick;
         }
-        if (player.isInWater() && (player.isSwimming() || player.isSprinting())) {
+        if (ClientMovementHandler.isExcludedFromMovementCost(player)) {
+            return 0.0f;
+        }
+        if (player.isInWater() && (player.isSwimming() || (player.isUnderWater() && player.isSprinting()))) {
             return -swimmingCostPerTick;
         }
-        if (player.isSprinting()) {
+        if (!player.isInWater() && player.isSprinting()) {
             return -sprintCostPerTick;
         }
         // Still charged for a movement the player has just stopped; the update that says so
@@ -339,8 +408,25 @@ public final class EnergyOverlayHandler {
         }
         render(event.getGuiGraphics());
     }
-    //?} else {
+    //?} elif <1.21 {
     /*static void renderLayer(GuiGraphics graphics, float partialTick) {
+        render(graphics);
+    }
+    *///?} elif <1.21.6 {
+    /*static void renderLayer(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        render(graphics);
+    }
+    *///?} elif <1.21.8 {
+    /*@SubscribeEvent
+    public static void onRenderGuiOverlay(CustomizeGuiOverlayEvent.Chat event) {
+        render(event.getGuiGraphics());
+    }
+    *///?} elif <26 {
+    /*static void renderLayer(GuiGraphics graphics, DeltaTracker deltaTracker) {
+        render(graphics);
+    }
+    *///?} else {
+    /*static void renderLayer(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         render(graphics);
     }
     *///?}
@@ -379,8 +465,11 @@ public final class EnergyOverlayHandler {
         }
 
         advanceDisplayedEnergy();
-        updateAlpha();
-        if (overlayAlpha <= 0.001f && energyValue > 0.0f) {
+        updateAlpha(player);
+        boolean exhaustedOrFatigued =
+                energyValue < PlayerEnergyManager.SPRINT_ENERGY_THRESHOLD
+                        || MixEnergyEffects.isFatigued(player);
+        if (overlayAlpha <= 0.001f && !exhaustedOrFatigued) {
             return;
         }
 
@@ -403,13 +492,35 @@ public final class EnergyOverlayHandler {
                 player
         );
 
+        long now = Util.getMillis();
+        int shakeX = 0;
+        renderRed = 1.0f;
+        renderGreen = 1.0f;
+        renderBlue = 1.0f;
+        if (rejectFeedbackStartMillis != 0L) {
+            long rejectElapsed = now - rejectFeedbackStartMillis;
+            if (rejectElapsed >= 0L && rejectElapsed < REJECT_FEEDBACK_MILLIS) {
+                float progress = rejectElapsed / (float) REJECT_FEEDBACK_MILLIS;
+                float damping = 1.0f - progress;
+                shakeX = Math.round(Mth.sin(progress * Mth.TWO_PI * 2.5f) * 2.0f * damping);
+                renderGreen = 1.0f - 0.45f * damping;
+                renderBlue = 1.0f - 0.45f * damping;
+            } else {
+                rejectFeedbackStartMillis = 0L;
+            }
+        } else if (MixEnergyEffects.isFatigued(player)) {
+            float pulse = 0.5f + 0.5f * Mth.sin(now * 0.008f);
+            renderGreen = 0.72f + 0.20f * pulse;
+            renderBlue = 0.72f + 0.20f * pulse;
+        }
+
         float ratio = clamp(displayedEnergyValue / maxEnergyValue, 0.0f, 1.0f);
         int filledHalfWidth = Math.round(halfWidth * ratio);
         renderAlpha = overlayAlpha;
         renderBar(
                 graphics,
                 SKIN_TEXTURES.get(MixEnergyConfig.ENERGY_BAR_SKIN.get()),
-                position[0],
+                position[0] + shakeX,
                 position[1],
                 halfWidth,
                 filledHalfWidth,
@@ -419,6 +530,13 @@ public final class EnergyOverlayHandler {
                 displayedEnergyValue >= maxEnergyValue - 0.001f,
                 true
         );
+    }
+
+    /**
+     * Width in GUI pixels of a bar rendered at the given half-bar fill width.
+     */
+    public static int barWidthForHalfWidth(int halfWidth) {
+        return 2 * FRAME_WIDTH + 2 * halfWidth + CENTER_WIDTH;
     }
 
     /**
@@ -439,26 +557,46 @@ public final class EnergyOverlayHandler {
             int y,
             float ratio
     ) {
+        renderSkinPreview(graphics, skin, x, y, PREVIEW_HALF_WIDTH, ratio);
+    }
+
+    //? if <26 {
+    public static void renderSkinPreview(
+            GuiGraphics graphics,
+    //?} else {
+    /*public static void renderSkinPreview(
+            GuiGraphicsExtractor graphics,
+    *///?}
+            MixEnergyConfig.EnergyBarSkin skin,
+            int x,
+            int y,
+            int halfWidth,
+            float ratio
+    ) {
         renderAlpha = 1.0f;
+        renderRed = 1.0f;
+        renderGreen = 1.0f;
+        renderBlue = 1.0f;
         renderBar(
                 graphics,
                 SKIN_TEXTURES.get(skin),
                 x,
                 y,
-                PREVIEW_HALF_WIDTH,
-                Math.round(PREVIEW_HALF_WIDTH * clamp(ratio, 0.0f, 1.0f)),
+                halfWidth,
+                Math.round(halfWidth * clamp(ratio, 0.0f, 1.0f)),
                 ratio >= 1.0f,
                 false
         );
         renderAlpha = overlayAlpha;
     }
 
-    private static void updateAlpha() {
+    private static void updateAlpha(Player player) {
         long now = Util.getMillis();
         long elapsed = Math.min(100L, Math.max(0L, now - lastAlphaUpdateTime));
         lastAlphaUpdateTime = now;
 
-        float target = energyValue <= 0.0f
+        float target = energyValue < PlayerEnergyManager.SPRINT_ENERGY_THRESHOLD
+                || MixEnergyEffects.isFatigued(player)
                 || now - lastEnergyChangeTime <= FADE_DELAY_MILLIS
                 ? 1.0f
                 : 0.0f;
@@ -548,7 +686,10 @@ public final class EnergyOverlayHandler {
     //? if >=1.21.2 {
     /*private static int overlayTint() {
         int alpha = clamp(Math.round(renderAlpha * 255.0f), 0, 255);
-        return (alpha << 24) | 0x00FFFFFF;
+        int red = clamp(Math.round(renderRed * 255.0f), 0, 255);
+        int green = clamp(Math.round(renderGreen * 255.0f), 0, 255);
+        int blue = clamp(Math.round(renderBlue * 255.0f), 0, 255);
+        return (alpha << 24) | (red << 16) | (green << 8) | blue;
     }
     *///?}
 
@@ -574,7 +715,7 @@ public final class EnergyOverlayHandler {
 
         //? if <1.21.2 {
         RenderSystem.enableBlend();
-        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, renderAlpha);
+        RenderSystem.setShaderColor(renderRed, renderGreen, renderBlue, renderAlpha);
         //?}
 
         drawTexture(
@@ -763,7 +904,7 @@ public final class EnergyOverlayHandler {
             }
             case TOP_RIGHT -> {
                 x = screenWidth - totalWidth - margin;
-                y = player.getActiveEffects().isEmpty() ? 8 : 40;
+                y = calculateTopRightOffset(player);
             }
             case TOP_CENTER -> {
                 x = (screenWidth - totalWidth) / 2;
@@ -789,16 +930,13 @@ public final class EnergyOverlayHandler {
 
     private static int calculateHotbarOffset(Player player) {
         int leftOffset = 0;
-        boolean leftHudOccupied = false;
         int healthRows = Mth.ceil((player.getHealth() + player.getAbsorptionAmount()) / 20.0f);
 
         if (healthRows > 1) {
             leftOffset += (healthRows - 1) * 10;
-            leftHudOccupied = true;
         }
         if (player.getArmorValue() > 0) {
             leftOffset += 10;
-            leftHudOccupied = true;
         }
 
         int rightOffset = 0;
@@ -813,11 +951,32 @@ public final class EnergyOverlayHandler {
 
         boolean underwater = player.isEyeInFluid(FluidTags.WATER)
                 || player.getAirSupply() < player.getMaxAirSupply();
-        if (underwater && !leftHudOccupied) {
-            rightOffset = Math.max(rightOffset, 10);
+        if (underwater) {
+            rightOffset += 10;
         }
 
         return Math.max(leftOffset, rightOffset);
+    }
+
+    private static int calculateTopRightOffset(Player player) {
+        boolean hasBeneficial = false;
+        boolean hasOther = false;
+        for (MobEffectInstance instance : player.getActiveEffects()) {
+            //? if <1.20.5 {
+            boolean beneficial = instance.getEffect().isBeneficial();
+            //?} else {
+            /*boolean beneficial = instance.getEffect().value().isBeneficial();
+            *///?}
+            if (beneficial) {
+                hasBeneficial = true;
+            } else {
+                hasOther = true;
+            }
+            if (hasBeneficial && hasOther) {
+                return 60;
+            }
+        }
+        return (hasBeneficial || hasOther) ? 34 : 8;
     }
 
     /**

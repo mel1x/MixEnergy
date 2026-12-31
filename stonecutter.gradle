@@ -36,8 +36,9 @@ tasks.register('collectJars', Copy) {
     }
 
     from(stonecutter.versions.collect { file("versions/${it.project}/build/libs") }) {
-        include '*.jar'
+        include "${mod_id}-${mod_version}+*.jar"
         exclude '*-sources.jar'
+        exclude '*-unobfuscated.jar'
     }
     into layout.buildDirectory.dir('libs')
 }

@@ -117,7 +117,7 @@ public class EnergyOrbEntity extends Entity {
         }
 
         age++;
-        if (age >= MAX_AGE_TICKS) {
+        if (!level().isClientSide() && age >= MAX_AGE_TICKS) {
             discard();
         }
     }

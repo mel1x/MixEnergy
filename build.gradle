@@ -5,9 +5,9 @@ plugins {
     id 'idea'
     id 'eclipse'
     id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0,6.2)' apply false
-    id 'org.parchmentmc.librarian.forgegradle' version '1.+' apply false
-    id 'net.neoforged.moddev' version '2.0.150' apply false
+    id 'net.minecraftforge.gradle' version '7.0.42' apply false
+    id 'net.minecraftforge.renamer' version '1.2.0' apply false
+    id 'net.neoforged.moddev' version '2.0.152' apply false
 }
 
 def target = stonecutter.current
@@ -15,15 +15,20 @@ def mcVersion = target.version
 def loader = property('loader').toString()
 def isForge = loader == 'forge'
 def javaVersion = Integer.parseInt(property('java_version').toString())
+def usesSrgRuntime = isForge && stonecutter.eval(mcVersion, '<1.20.5')
+def usesForgeMappings = isForge && stonecutter.eval(mcVersion, '<26')
+def usesEventBus7 = isForge && stonecutter.eval(mcVersion, '>=1.21.6')
 
 def combatRollDep = findProperty('deps_combatroll')
 def betterCombatDep = findProperty('deps_bettercombat')
+def epicFightDep = findProperty('deps_epicfight')
 
 // Values available to "//? if <constant>" comments in ./src.
 // Version predicates such as "//? if >=1.21" work without being declared here.
 stonecutter.constants.match(loader, 'forge', 'neoforge')
 stonecutter.constants.put('combatroll', combatRollDep != null)
 stonecutter.constants.put('bettercombat', betterCombatDep != null)
+stonecutter.constants.put('epicfight', epicFightDep != null)
 
 version = "${mod_version}+${mcVersion}-${loader}"
 group = mod_group_id
@@ -63,80 +68,97 @@ repositories {
 
 if (isForge) {
     apply plugin: 'net.minecraftforge.gradle'
-    apply plugin: 'org.parchmentmc.librarian.forgegradle'
+    if (usesSrgRuntime) {
+        apply plugin: 'net.minecraftforge.renamer'
+    }
 
     minecraft {
-        // Parchment layers community parameter names and javadocs over the official
-        // Mojang names. See https://parchmentmc.org/docs/getting-started
-        mappings channel: mapping_channel, version: mapping_version
-
-        // Required so that processResources runs against the IDE output before launching.
-        copyIdeResources = true
+        if (usesForgeMappings) {
+            // FG7 uses official Mojang mappings cleanly across 1.20.1-1.21.11 without Librarian.
+            mappings channel: 'official', version: minecraft_version
+        }
 
         runs {
             configureEach {
-                workingDirectory project.file('run')
-
-                property 'forge.logging.markers', 'REGISTRIES'
-                property 'forge.logging.console.level', 'debug'
-                property 'mixin.env.remapRefMap', 'true'
-                property 'mixin.env.refMapRemappingFile',
-                        "${project.layout.buildDirectory.get()}/createSrgToMcp/output.srg"
-
-                mods {
-                    "${mod_id}" {
-                        source sourceSets.main
-                    }
+                workingDir = layout.projectDirectory.dir('run')
+                systemProperty 'forge.logging.markers', 'REGISTRIES'
+                systemProperty 'forge.logging.console.level', 'debug'
+                if (usesEventBus7) {
+                    systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
                 }
             }
 
-            client {
-                property 'forge.enabledGameTestNamespaces', mod_id
+            register('client') {
+                systemProperty 'forge.enabledGameTestNamespaces', mod_id
             }
 
-            server {
-                property 'forge.enabledGameTestNamespaces', mod_id
+            register('server') {
+                systemProperty 'forge.enabledGameTestNamespaces', mod_id
                 args '--nogui'
             }
 
-            gameTestServer {
-                property 'forge.enabledGameTestNamespaces', mod_id
+            register('gameTestServer') {
+                systemProperty 'forge.enabledGameTestNamespaces', mod_id
             }
 
-            data {
-                workingDirectory project.file('run-data')
+            register('data') {
+                workingDir = layout.projectDirectory.dir('run-data')
                 args '--mod', mod_id,
                         '--all',
-                        '--output', rootProject.file('src/generated/resources/'),
-                        '--existing', rootProject.file('src/main/resources/')
+                        '--output', rootProject.file('src/generated/resources/').absolutePath,
+                        '--existing', rootProject.file('src/main/resources/').absolutePath
             }
         }
+    }
+
+    repositories {
+        minecraft.mavenizer(it)
+        maven fg.forgeMaven
+        maven fg.minecraftLibsMaven
+        mavenCentral()
     }
 
     dependencies {
-        minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+        implementation minecraft.dependency("net.minecraftforge:forge:${minecraft_version}-${forge_version}")
+        if (usesEventBus7) {
+            annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.7'
+        }
 
-        // Optional integrations: compiled against, and available in runClient/runServer,
-        // but declared as optional dependencies in mods.toml.
-        if (combatRollDep != null) {
-            implementation fg.deobf(combatRollDep.toString())
-        }
-        if (betterCombatDep != null) {
-            implementation fg.deobf(betterCombatDep.toString())
-        }
-        findProperty('deps_runtime_only')?.toString()?.split(';')?.each {
-            if (!it.isBlank()) {
-                runtimeOnly fg.deobf(it.trim())
+        if (usesSrgRuntime) {
+            if (combatRollDep != null) {
+                implementation renamer.dependency(combatRollDep.toString())
+            }
+            if (betterCombatDep != null) {
+                implementation renamer.dependency(betterCombatDep.toString())
+            }
+            if (epicFightDep != null) {
+                compileOnly renamer.dependency(epicFightDep.toString())
+            }
+            findProperty('deps_runtime_only')?.toString()?.split(';')?.each {
+                if (!it.isBlank()) {
+                    runtimeOnly renamer.dependency(it.trim())
+                }
+            }
+        } else {
+            if (combatRollDep != null) {
+                compileOnly combatRollDep.toString()
+            }
+            if (betterCombatDep != null) {
+                compileOnly betterCombatDep.toString()
+            }
+            if (epicFightDep != null) {
+                compileOnly epicFightDep.toString()
             }
         }
     }
 
-    // Reobfuscate the jar from Mojang names back to SRG for production Forge. Forge ships
-    // Mojang-mapped runtime jars from Minecraft 1.20.5, so ForgeGradle no longer registers
-    // this task for those targets - there is nothing left to reobfuscate to.
-    if (tasks.findByName('reobfJar') != null) {
+    if (usesSrgRuntime) {
         tasks.named('jar', Jar).configure {
-            finalizedBy 'reobfJar'
+            archiveClassifier = 'unobfuscated'
+        }
+        renamer.mappings.from minecraft.dependency.toSrgFile
+        renamer.classes(tasks.named('jar', Jar)) {
+            archiveClassifier = ''
         }
     }
 } else {
@@ -181,6 +203,9 @@ if (isForge) {
         if (betterCombatDep != null) {
             compileOnly betterCombatDep.toString()
         }
+        if (epicFightDep != null) {
+            compileOnly epicFightDep.toString()
+        }
     }
 }
 
@@ -218,6 +243,7 @@ tasks.named('processResources', ProcessResources).configure {
             pack_version_fields    : packVersionFields,
             combatroll_range       : findProperty('combatroll_range') ?: '[1.0.0,)',
             bettercombat_range     : findProperty('bettercombat_range') ?: '[1.0.0,)',
+            epicfight_range        : findProperty('epicfight_range') ?: '[20.0.0,)',
     ]
 
     if (isForge) {
@@ -255,8 +281,11 @@ tasks.named('jar', Jar).configure {
 // to the root build/libs directory after a successful single-version build.
 tasks.named('build').configure {
     doLast {
+        def outputFile = usesSrgRuntime
+                ? tasks.named('renameJar').flatMap { it.output }
+                : tasks.named('jar', Jar).flatMap { it.archiveFile }
         copy {
-            from tasks.named('jar', Jar).flatMap { it.archiveFile }
+            from outputFile
             into rootProject.layout.buildDirectory.dir('libs')
         }
     }
@@ -265,7 +294,7 @@ tasks.named('build').configure {
 publishing {
     publications {
         register('mavenJava', MavenPublication) {
-            artifact jar
+            artifact(usesSrgRuntime ? tasks.named('renameJar') : tasks.named('jar'))
         }
     }
     repositories {

@@ -37,6 +37,8 @@ public class EnergyUpdatePacket {
     private final float energyTrendPerTick;
     private final float sprintCostPerTick;
     private final float swimmingCostPerTick;
+    private final float jumpCost;
+    private final float blockBreakCost;
     private final boolean instantVisual;
 
     public EnergyUpdatePacket(
@@ -45,6 +47,8 @@ public class EnergyUpdatePacket {
             float energyTrendPerTick,
             float sprintCostPerTick,
             float swimmingCostPerTick,
+            float jumpCost,
+            float blockBreakCost,
             boolean instantVisual
     ) {
         this.energy = energy;
@@ -52,6 +56,8 @@ public class EnergyUpdatePacket {
         this.energyTrendPerTick = energyTrendPerTick;
         this.sprintCostPerTick = sprintCostPerTick;
         this.swimmingCostPerTick = swimmingCostPerTick;
+        this.jumpCost = jumpCost;
+        this.blockBreakCost = blockBreakCost;
         this.instantVisual = instantVisual;
     }
 
@@ -65,6 +71,8 @@ public class EnergyUpdatePacket {
         buffer.writeFloat(message.energyTrendPerTick);
         buffer.writeFloat(message.sprintCostPerTick);
         buffer.writeFloat(message.swimmingCostPerTick);
+        buffer.writeFloat(message.jumpCost);
+        buffer.writeFloat(message.blockBreakCost);
         buffer.writeBoolean(message.instantVisual);
     }
 
@@ -74,6 +82,8 @@ public class EnergyUpdatePacket {
     /*private static EnergyUpdatePacket decode(FriendlyByteBuf buffer) {
     *///?}
         return new EnergyUpdatePacket(
+                buffer.readFloat(),
+                buffer.readFloat(),
                 buffer.readFloat(),
                 buffer.readFloat(),
                 buffer.readFloat(),
@@ -102,6 +112,8 @@ public class EnergyUpdatePacket {
                                 message.energyTrendPerTick,
                                 message.sprintCostPerTick,
                                 message.swimmingCostPerTick,
+                                message.jumpCost,
+                                message.blockBreakCost,
                                 message.instantVisual
                         )
                 );
@@ -119,6 +131,8 @@ public class EnergyUpdatePacket {
                         message.energyTrendPerTick,
                         message.sprintCostPerTick,
                         message.swimmingCostPerTick,
+                        message.jumpCost,
+                        message.blockBreakCost,
                         message.instantVisual
                 );
             }
@@ -140,6 +154,8 @@ public class EnergyUpdatePacket {
                 message.energyTrendPerTick,
                 message.sprintCostPerTick,
                 message.swimmingCostPerTick,
+                message.jumpCost,
+                message.blockBreakCost,
                 message.instantVisual
         ));
     }

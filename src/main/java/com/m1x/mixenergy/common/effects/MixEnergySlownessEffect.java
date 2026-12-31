@@ -9,8 +9,10 @@ import net.minecraft.world.entity.player.Player;
 //? if forge {
 import net.minecraftforge.common.ForgeMod;
 //?} else {
+/*import net.neoforged.neoforge.common.NeoForgeMod;
+*///?}
+//? if >=1.21 {
 /*import com.m1x.mixenergy.MixEnergy;
-import net.neoforged.neoforge.common.NeoForgeMod;
 *///?}
 //? if >=1.21.2 {
 /*import net.minecraft.server.level.ServerLevel;
@@ -55,6 +57,19 @@ public class MixEnergySlownessEffect extends MobEffect {
         addAttributeModifier(
                 ForgeMod.SWIM_SPEED.getHolder().orElseThrow(),
                 SWIM_SPEED_UUID,
+                -0.5,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+        );
+        *///?} elif forge {
+        /*addAttributeModifier(
+                Attributes.MOVEMENT_SPEED,
+                MixEnergy.id("mix_energy_slowness_movement"),
+                -0.45,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
+        );
+        addAttributeModifier(
+                ForgeMod.SWIM_SPEED.getHolder().orElseThrow(),
+                MixEnergy.id("mix_energy_slowness_swim"),
                 -0.5,
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL
         );

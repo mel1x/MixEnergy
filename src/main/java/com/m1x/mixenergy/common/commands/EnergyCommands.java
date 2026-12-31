@@ -3,6 +3,7 @@ package com.m1x.mixenergy.common.commands;
 import com.m1x.mixenergy.common.PlayerEnergyData;
 import com.m1x.mixenergy.common.PlayerEnergyManager;
 import com.m1x.mixenergy.common.PlayerEnergyProvider;
+import com.m1x.mixenergy.registry.MixEnergyAttributes;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.ArgumentType;
 //? if <26.4 {
@@ -113,7 +114,9 @@ public final class EnergyCommands {
             return 0;
         }
 
-        energyData.setMaxEnergy(value);
+        MixEnergyAttributes.setBaseMaxEnergy(player, value);
+        energyData.setMaxEnergyMigrated(true);
+        energyData.setMaxEnergy(MixEnergyAttributes.getMaxEnergy(player, value));
         context.getSource().sendSuccess(
                 () -> Component.translatable(
                         "commands.mixenergy.set_max_energy.success",

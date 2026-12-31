@@ -12,19 +12,33 @@ rewrites version-specific code before each compilation.
 | `1.20.2-forge` | 1.20.2 | Forge | 48.1.0 | 17 | `[1.20.2,1.20.3)` |
 | `1.20.4-forge` | 1.20.4 | Forge | 49.2.8 | 17 | `[1.20.3,1.20.5)` |
 | `1.20.6-forge` | 1.20.6 | Forge | 50.2.10 | 21 | `[1.20.6,1.21)` |
+| `1.21.1-forge` | 1.21.1 | Forge | 52.1.24 | 21 | `[1.21.1,1.21.2)` |
 | `1.21.1-neoforge` | 1.21.1 | NeoForge | 21.1.243 | 21 | `[1.21,1.21.2)` |
+| `1.21.3-forge` | 1.21.3 | Forge | 53.1.16 | 21 | `[1.21.3,1.21.4)` |
 | `1.21.3-neoforge` | 1.21.3 | NeoForge | 21.3.97 | 21 | `[1.21.2,1.21.4)` |
+| `1.21.4-forge` | 1.21.4 | Forge | 54.1.22 | 21 | `[1.21.4,1.21.5)` |
 | `1.21.4-neoforge` | 1.21.4 | NeoForge | 21.4.157 | 21 | `[1.21.4,1.21.5)` |
+| `1.21.5-forge` | 1.21.5 | Forge | 55.1.18 | 21 | `[1.21.5,1.21.6)` |
 | `1.21.5-neoforge` | 1.21.5 | NeoForge | 21.5.98 | 21 | `[1.21.5,1.21.6)` |
+| `1.21.6-forge` | 1.21.6 | Forge | 56.0.9 | 21 | `[1.21.6,1.21.7)` |
 | `1.21.6-neoforge` | 1.21.6 | NeoForge | 21.6.20-beta | 21 | `[1.21.6,1.21.7)` |
+| `1.21.8-forge` | 1.21.8 | Forge | 58.1.26 | 21 | `[1.21.8,1.21.9)` |
 | `1.21.8-neoforge` | 1.21.8 | NeoForge | 21.8.54 | 21 | `[1.21.7,1.21.9)` |
+| `1.21.10-forge` | 1.21.10 | Forge | 60.1.18 | 21 | `[1.21.10,1.21.11)` |
 | `1.21.10-neoforge` | 1.21.10 | NeoForge | 21.10.64 | 21 | `[1.21.9,1.21.11)` |
+| `1.21.11-forge` | 1.21.11 | Forge | 61.2.7 | 21 | `[1.21.11,1.21.12)` |
 | `1.21.11-neoforge` | 1.21.11 | NeoForge | 21.11.44 | 21 | `[1.21.11,1.21.12)` |
+| `26.1.1-forge` | 26.1.1 | Forge | 63.0.2 | 25 | `[26.1.1,26.1.2)` |
 | `26.1.1-neoforge` | 26.1.1 | NeoForge | 26.1.1.15-beta | 25 | `[26.1,26.1.2)` |
+| `26.1.2-forge` | 26.1.2 | Forge | 64.1.9 | 25 | `[26.1.2,26.2)` |
 | `26.1.2-neoforge` | 26.1.2 | NeoForge | 26.1.2.85 | 25 | `[26.1.2,26.2)` |
+| `26.2-forge` | 26.2 | Forge | 65.1.11 | 25 | `[26.2,26.3)` |
 | `26.2-neoforge` | 26.2 | NeoForge | 26.2.0.32-beta | 25 | `[26.2,26.3)` |
+| `26.3-forge` | 26.3 | Forge | 66.1.14 | 25 | `[26.3,26.4)` |
 | `26.3-neoforge` | 26.3 | NeoForge | 26.3.0.119 | 25 | `[26.3,26.4)` |
+| `26.4-forge` | 26.4 | Forge | 67.0.8 | 25 | `[26.4,26.4.1)` |
 | `26.4-neoforge` | 26.4 | NeoForge | 26.4.0.34-beta | 25 | `[26.4,26.4.1)` |
+| `26.4.1-forge` | 26.4.1 | Forge | 68.0.4 | 25 | `[26.4.1,26.4.2)` |
 | `26.4.1-neoforge` | 26.4.1 | NeoForge | 26.4.1.3-beta | 25 | `[26.4.1,26.4.2)` |
 
 Each row produces `mixenergy-<mod_version>+<mc>-<loader>.jar`.
@@ -78,15 +92,15 @@ targets are compiled against the Java version each Minecraft release ships to pl
 
 | JDK | Used for |
 |---|---|
-| 17 | `1.20.1-forge` toolchain |
-| 21 | the Gradle daemon, and the `1.21.x` toolchains |
-| 25 | the `26.x` toolchains |
+| 17 | `1.20.1-forge` – `1.20.4-forge` toolchains |
+| 21 | `1.20.6-forge` and `1.21.x` toolchains |
+| 25 | the Gradle daemon (required by Stonecutter 0.10.2) and the `26.x` toolchains |
 
-The Gradle daemon runs on **Java 21**, pinned by `gradle/gradle-daemon-jvm.properties` so
-that it does not depend on `JAVA_HOME` or on a global `org.gradle.java.home`. The pin
-matters: Gradle 8.14 cannot start on Java 25, and the wrapper is held at 8.14.3 because
-ForgeGradle 6 (needed for 1.20.1) does not work on Gradle 9, while ModDevGradle cannot
-resolve the NeoForge 26.2 dependency on Gradle 8.8.
+The Gradle daemon runs on **Java 25**, pinned by `gradle/gradle-daemon-jvm.properties` so
+that it does not depend on `JAVA_HOME` or on a global `org.gradle.java.home`. The wrapper is
+set to **Gradle 9.7.1** for Stonecutter 0.10.2, ForgeGradle 7.0.42 (with
+`net.minecraftforge.renamer` 1.2.0 on SRG-runtime Forge 1.20.1–1.20.4 targets), and
+ModDevGradle 2.0.152.
 
 Nothing else needs configuring — `./gradlew buildAll` works as-is.
 
@@ -156,8 +170,9 @@ Available predicates:
 
 - Version comparisons against the target's Minecraft version: `>=1.21`, `<1.21.6`, `1.20.1`.
 - `forge` / `neoforge` — the mod loader of the current target.
-- `combatroll` / `bettercombat` — whether that integration is available for the target,
-  derived from `deps_combatroll` / `deps_bettercombat` in the target's `gradle.properties`.
+- `combatroll` / `bettercombat` / `epicfight` — whether that integration is available for
+  the target, derived from `deps_combatroll` / `deps_bettercombat` / `deps_epicfight` in
+  the target's `gradle.properties`.
 
 Chains use `elif` / `else`, e.g. `//?} elif <1.21.5 {`.
 
@@ -272,3 +287,8 @@ off the compiled jars, so they are the version the change actually landed in.
 | 26.4 | Client registries replaced the renderer registration event; NeoForge renamed its HUD layer events | `ClientModEvents`, `EnergyOverlayHandler` |
 | 26.4 | GUI extraction reads pointer coordinates from the extractor; textured blits require `GuiPipeline` | `MixEnergyConfigScreen`, `EnergyOverlayHandler` |
 | 26.4 | `Mth.clamp` was removed and command checks moved into `CommandPermissionLevels`; float arguments require the serializable vanilla wrapper | `CompatibilityMath`, `EnergyCommands` |
+| 1.21 (Forge) | `FMLJavaModLoadingContext` is injected into the mod constructor; `ModLoadingContext#registerConfig` / `registerExtensionPoint` move to the context / mod container; `INBTSerializable` gains `HolderLookup.Provider` | `MixEnergy`, `MixEnergyConfig`, `MixEnergyConfigScreen`, `PlayerEnergyProvider` |
+| 1.21.6 (Forge) | EventBus 7 replaces `IEventBus`/`MinecraftForge.EVENT_BUS` with `BusGroup` & static `BUS` fields, moves `@SubscribeEvent` to `eventbus.api.listener`, replaces generic `AttachCapabilitiesEvent<Entity>` with `AttachCapabilitiesEvent.Entities`, and cancels events by returning `boolean`; Forge 56 temporarily dropped `AddGuiOverlayLayersEvent` (`CustomizeGuiOverlayEvent.Chat` used for 1.21.6) | `MixEnergy`, `PlayerEnergyProvider`, `ClientModEvents`, `EnergyOverlayHandler`, `ClientMovementHandler`, `FovHandler`, `PlayerEnergyManager` |
+| 1.21.8 (Forge) | `AddGuiOverlayLayersEvent` returns with `ForgeLayeredDraw.HOTBAR_AND_DECOS` | `ClientModEvents`, `EnergyOverlayHandler` |
+| 1.21.10 (Forge) | `TickEvent.PlayerTickEvent.Post` becomes a record (`player()`, `side()`) | `PlayerEnergyManager` |
+| 26.4 (Forge) | `EntityRenderersEvent.RegisterRenderers` removed in favor of `RegisterEvent` + `ClientRegistries.ENTITY_RENDERER` | `ClientModEvents` |

@@ -2,6 +2,9 @@ package com.m1x.mixenergy.client;
 
 import com.m1x.mixenergy.MixEnergy;
 import com.m1x.mixenergy.common.PlayerEnergyManager;
+//? if combatroll {
+import com.m1x.mixenergy.compat.combatroll.CombatRollClientCompat;
+//?}
 import com.m1x.mixenergy.network.EnergyActionPacket;
 import com.m1x.mixenergy.network.NetworkHandler;
 import com.m1x.mixenergy.registry.MixEnergyEffects;
@@ -9,17 +12,26 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 //? if forge {
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+//? if <1.21.6 {
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+//?} else {
+/*import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+*///?}
+import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 //?} else {
 /*import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 *///?}
 
 //? if forge {
@@ -36,22 +48,11 @@ public final class ClientMovementHandler {
     private static final int MOVEMENT_HEARTBEAT_TICKS = 10;
     /**
      * How long a sprint stop the server asked for keeps the mod from reporting the sprint
-     * again. The two sides can decide a tick apart whether the player may sprint, so
-     * without the delay a stop that arrives while the client still thinks it has energy
-     * would be answered with an immediate resume, and the two would trade those two
-     * packets every tick for as long as the sprint key is held.
+     * again. Without the delay a stop that arrives while the client still thinks it has
+     * energy would be answered with an immediate resume.
      */
     private static final int SPRINT_RESUME_DELAY_TICKS = 2;
 
-    /**
-     * The sprint the player is spending energy on, as the client sees it.
-     *
-     * <p>The server cannot rely on its own sprint flag for this: it is set by a vanilla
-     * command the client only sends on a change it notices, and the mod cancels sprints
-     * behind that bookkeeping. Reporting the state the client is actually in - the same one
-     * the energy bar predicts from - keeps the charge and the bar from ever disagreeing,
-     * the way the swimming report below already does for a state vanilla never sends at all.
-     */
     private static final MovementReport SPRINT_REPORT = new MovementReport(
             EnergyActionPacket.ActionType.SPRINT_START,
             EnergyActionPacket.ActionType.SPRINT_STOP
@@ -61,51 +62,189 @@ public final class ClientMovementHandler {
             EnergyActionPacket.ActionType.FAST_SWIMMING_STOP
     );
 
-    /**
-     * Whether the sprint the server last heard about was stopped by this handler rather
-     * than by vanilla.
-     *
-     * <p>{@link LocalPlayer} reports a sprint only when the flag differs from the one it
-     * last sent, and it does that before this handler runs. Clearing the flag here
-     * therefore leaves it convinced the server still knows about a sprint the mod has
-     * since cancelled: while the sprint key stays held, vanilla re-sets the flag every
-     * tick, sees no change and stays quiet, so the server never learns that the player is
-     * sprinting again once the exhaustion passes. It keeps the player at walking cost with
-     * a bar that only the client is draining, until the sprint is toggled by hand. Both
-     * the stop and the resume are therefore sent from here.
-     */
     private static boolean sprintStoppedByMod;
     private static int sprintResumeDelay;
+    //? if combatroll {
+    private static boolean combatRollChecked;
+    private static boolean combatRollLoaded;
+
+    private static boolean isCombatRollLoaded() {
+        if (!combatRollChecked) {
+            combatRollLoaded = ModList.get().isLoaded("combatroll");
+            combatRollChecked = true;
+        }
+        return combatRollLoaded;
+    }
+    //?}
 
     private ClientMovementHandler() {
     }
 
     public static void forceStopFastMovement() {
-        LocalPlayer player = Minecraft.getInstance().player;
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
         if (player == null) {
             return;
         }
 
         sprintResumeDelay = SPRINT_RESUME_DELAY_TICKS;
-        stopFastMovement(player);
+        minecraft.options.keySprint.setDown(false);
+        if (isExcludedFromMovementCost(player)) {
+            return;
+        }
+        player.setSwimming(false);
+        if (player.isSprinting()) {
+            player.setSprinting(false);
+            if (!sprintStoppedByMod) {
+                sendSprintCommand(player, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING);
+                sprintStoppedByMod = true;
+            }
+        }
+        // Never clear sprintStoppedByMod here: a STOP_SWIMMING packet can arrive after
+        // our own post-tick already cleared player.isSprinting(), while LocalPlayer still
+        // believes the server thinks the player is sprinting.
+    }
+
+    public static boolean isExcludedFromMovementCost(Player player) {
+        return player.isPassenger()
+                || player.isFallFlying()
+                || player.isAutoSpinAttack()
+                || player.getAbilities().flying;
     }
 
     //? if forge {
+    //? if <1.21.1 {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) {
-            return;
+        if (event.phase == TickEvent.Phase.START) {
+            tickPre();
+        } else if (event.phase == TickEvent.Phase.END) {
+            tickPost();
         }
-        tick();
     }
     //?} else {
     /*@SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
-        tick();
+    public static void onClientTickPre(TickEvent.ClientTickEvent.Pre event) {
+        tickPre();
+    }
+
+    @SubscribeEvent
+    public static void onClientTickPost(TickEvent.ClientTickEvent.Post event) {
+        tickPost();
+    }
+    *///?}
+    //?} else {
+    /*@SubscribeEvent
+    public static void onClientTickPre(ClientTickEvent.Pre event) {
+        tickPre();
+    }
+
+    @SubscribeEvent
+    public static void onClientTickPost(ClientTickEvent.Post event) {
+        tickPost();
     }
     *///?}
 
-    private static void tick() {
+    @SubscribeEvent
+    public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.gameMode == null || event.getEntity() != player) {
+            return;
+        }
+
+        GameType gameMode = minecraft.gameMode.getPlayerMode();
+        if (gameMode != GameType.SURVIVAL && gameMode != GameType.ADVENTURE) {
+            return;
+        }
+
+        float breakCost = EnergyOverlayHandler.getBlockBreakCost();
+        if (breakCost <= 0.0f || EnergyOverlayHandler.getEnergyValue() >= breakCost) {
+            return;
+        }
+
+        float hardness = event.getState().getDestroySpeed(
+                player.level(),
+                //? if forge && >=26.3 {
+                /*event.getPosition()
+                *///?} else {
+                event.getPosition().orElse(player.blockPosition())
+                //?}
+        );
+        if (hardness > 0.0f) {
+            event.setNewSpeed(0.0f);
+            EnergyOverlayHandler.triggerActionRejectedFeedback();
+        }
+    }
+
+    /**
+     * Runs BEFORE {@code LocalPlayer.tick()}, {@code aiStep()}, {@code travel()},
+     * {@code updateSwimming()}, {@code updatePlayerPose()}, and {@code sendPosition()}.
+     * Suppressing sprint/swim/jump here prevents one-tick underwater diving flashes and
+     * vertical jump rubberbanding.
+     */
+    private static void tickPre() {
+        Minecraft minecraft = Minecraft.getInstance();
+        LocalPlayer player = minecraft.player;
+        if (player == null || minecraft.gameMode == null) {
+            //? if combatroll {
+            if (isCombatRollLoaded()) {
+                CombatRollClientCompat.reset();
+            }
+            //?}
+            return;
+        }
+
+        GameType gameMode = minecraft.gameMode.getPlayerMode();
+        if (gameMode != GameType.SURVIVAL && gameMode != GameType.ADVENTURE) {
+            //? if combatroll {
+            if (isCombatRollLoaded()) {
+                CombatRollClientCompat.syncFatigueLock(minecraft, player, false);
+            }
+            //?}
+            return;
+        }
+
+        boolean exhausted = EnergyOverlayHandler.getEnergyValue()
+                < PlayerEnergyManager.SPRINT_ENERGY_THRESHOLD;
+        boolean fatigued = MixEnergyEffects.isFatigued(player);
+        //? if combatroll {
+        if (isCombatRollLoaded()) {
+            CombatRollClientCompat.syncFatigueLock(minecraft, player, fatigued);
+        }
+        //?}
+        if (exhausted || fatigued) {
+            minecraft.options.keySprint.setDown(false);
+            if (!isExcludedFromMovementCost(player)) {
+                player.setSwimming(false);
+                if (player.isSprinting()) {
+                    player.setSprinting(false);
+                    if (!sprintStoppedByMod) {
+                        sendSprintCommand(
+                                player,
+                                ServerboundPlayerCommandPacket.Action.STOP_SPRINTING
+                        );
+                        sprintStoppedByMod = true;
+                    }
+                }
+            }
+        }
+
+        float jumpCost = EnergyOverlayHandler.getJumpCost();
+        if (jumpCost > 0.0f
+                && EnergyOverlayHandler.getEnergyValue() < jumpCost
+                && player.onGround()
+                && !player.isInWater()
+                && !player.isInLava()
+                && !player.onClimbable()
+                && !isExcludedFromMovementCost(player)
+                && minecraft.options.keyJump.isDown()) {
+            minecraft.options.keyJump.setDown(false);
+            EnergyOverlayHandler.triggerActionRejectedFeedback();
+        }
+    }
+
+    private static void tickPost() {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || minecraft.gameMode == null) {
@@ -132,24 +271,32 @@ public final class ClientMovementHandler {
                 < PlayerEnergyManager.SPRINT_ENERGY_THRESHOLD;
         boolean fatigued = MixEnergyEffects.isFatigued(player);
         if (exhausted || fatigued) {
-            stopFastMovement(player);
+            stopFastMovementFromPostTick(player);
         } else {
             resumeSprintIfStoppedByMod(player);
         }
 
-        boolean fastMovementAllowed = !exhausted && !fatigued;
+        boolean fastMovementAllowed = !exhausted && !fatigued && !isExcludedFromMovementCost(player);
         boolean fastSwimming = fastMovementAllowed
+                && EnergyOverlayHandler.getSwimmingCostPerTick() > 0.0f
                 && player.isInWater()
-                && (player.isSwimming() || player.isSprinting());
-        SPRINT_REPORT.update(fastMovementAllowed && player.isSprinting());
+                && (player.isSwimming() || (player.isUnderWater() && player.isSprinting()));
+        boolean sprinting = fastMovementAllowed
+                && !fastSwimming
+                && EnergyOverlayHandler.getSprintCostPerTick() > 0.0f
+                && !player.isInWater()
+                && player.isSprinting();
+        SPRINT_REPORT.update(sprinting);
         FAST_SWIMMING_REPORT.update(fastSwimming);
     }
 
-    private static void stopFastMovement(LocalPlayer player) {
+    private static void stopFastMovementFromPostTick(LocalPlayer player) {
+        if (isExcludedFromMovementCost(player)) {
+            return;
+        }
         player.setSwimming(false);
         if (!player.isSprinting()) {
-            // Vanilla saw the sprint end itself and told the server, so both sides agree
-            // and the resume below has nothing left to repair.
+            // Safe to clear only here after LocalPlayer.tick() ran without re-setting sprint.
             sprintStoppedByMod = false;
             return;
         }
@@ -170,8 +317,6 @@ public final class ClientMovementHandler {
         if (player.isSprinting()) {
             sendSprintCommand(player, ServerboundPlayerCommandPacket.Action.START_SPRINTING);
         }
-        // When the player is not sprinting any more, vanilla notices the flag differs from
-        // the sprint it last reported and sends the stop itself on the next tick.
     }
 
     private static void sendSprintCommand(

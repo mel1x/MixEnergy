@@ -10,6 +10,8 @@ public final class ClientPacketHandler {
             float energyTrendPerTick,
             float sprintCostPerTick,
             float swimmingCostPerTick,
+            float jumpCost,
+            float blockBreakCost,
             boolean instantVisual
     ) {
         EnergyOverlayHandler.applyServerUpdate(
@@ -18,6 +20,8 @@ public final class ClientPacketHandler {
                 energyTrendPerTick,
                 sprintCostPerTick,
                 swimmingCostPerTick,
+                jumpCost,
+                blockBreakCost,
                 instantVisual
         );
     }

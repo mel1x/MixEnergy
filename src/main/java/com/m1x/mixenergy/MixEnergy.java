@@ -3,6 +3,7 @@ package com.m1x.mixenergy;
 import com.m1x.mixenergy.common.commands.EnergyCommands;
 import com.m1x.mixenergy.common.config.MixEnergyConfig;
 import com.m1x.mixenergy.network.NetworkHandler;
+import com.m1x.mixenergy.registry.MixEnergyAttributes;
 import com.m1x.mixenergy.registry.MixEnergyEffects;
 import com.m1x.mixenergy.registry.MixEnergyEntities;
 // ResourceLocation was renamed to Identifier in 1.21.11.
@@ -14,11 +15,19 @@ import net.minecraft.resources.ResourceLocation;
 //? if combatroll {
 import com.m1x.mixenergy.compat.combatroll.CombatRollCompat;
 //?}
+//? if epicfight {
+import com.m1x.mixenergy.compat.epicfight.EpicFightCompat;
+//?}
 //? if forge {
+//? if <1.21.6 {
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.RegisterCommandsEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+//?} else {
+/*import net.minecraftforge.event.RegisterCommandsEvent;
+import net.minecraftforge.event.entity.EntityAttributeModificationEvent;
+*///?}
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -38,10 +47,13 @@ public class MixEnergy {
     public static final String MOD_ID = "mixenergy";
 
     //? if forge {
+    //? if <1.21 {
     public MixEnergy() {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
         MixEnergyConfig.register();
+        MixEnergyAttributes.ATTRIBUTES.register(modEventBus);
+        modEventBus.addListener(MixEnergyAttributes::onEntityAttributeModification);
         MixEnergyEffects.MOB_EFFECTS.register(modEventBus);
         MixEnergyEntities.ENTITY_TYPES.register(modEventBus);
         NetworkHandler.register();
@@ -52,10 +64,73 @@ public class MixEnergy {
             CombatRollCompat.register();
         }
         //?}
+        //? if epicfight {
+        if (ModList.get().isLoaded(EpicFightCompat.MOD_ID)) {
+            EpicFightCompat.register();
+        }
+        //?}
     }
+    //?} elif <1.21.6 {
+    /*public MixEnergy(FMLJavaModLoadingContext context) {
+        IEventBus modEventBus = context.getModEventBus();
+
+        MixEnergyConfig.register(context);
+        MixEnergyAttributes.ATTRIBUTES.register(modEventBus);
+        modEventBus.addListener(MixEnergyAttributes::onEntityAttributeModification);
+        MixEnergyEffects.MOB_EFFECTS.register(modEventBus);
+        MixEnergyEntities.ENTITY_TYPES.register(modEventBus);
+        NetworkHandler.register();
+
+        MinecraftForge.EVENT_BUS.register(this);
+        //? if combatroll {
+        if (ModList.get().isLoaded(CombatRollCompat.MOD_ID)) {
+            CombatRollCompat.register();
+        }
+        //?}
+        //? if epicfight {
+        if (ModList.get().isLoaded(EpicFightCompat.MOD_ID)) {
+            EpicFightCompat.register();
+        }
+        //?}
+    }
+    *///?} else {
+    /*public MixEnergy(FMLJavaModLoadingContext context) {
+        var modBusGroup = context.getModBusGroup();
+
+        MixEnergyConfig.register(context);
+        MixEnergyAttributes.ATTRIBUTES.register(modBusGroup);
+        MixEnergyEffects.MOB_EFFECTS.register(modBusGroup);
+        MixEnergyEntities.ENTITY_TYPES.register(modBusGroup);
+        NetworkHandler.register();
+
+        //? if <26 {
+        EntityAttributeModificationEvent.getBus(modBusGroup)
+                .addListener(MixEnergyAttributes::onEntityAttributeModification);
+        //?} else {
+        /^EntityAttributeModificationEvent.BUS
+                .addListener(MixEnergyAttributes::onEntityAttributeModification);
+        ^///?}
+        RegisterCommandsEvent.BUS.addListener(
+                event -> EnergyCommands.register(event.getDispatcher())
+        );
+
+        //? if combatroll {
+        if (ModList.get().isLoaded(CombatRollCompat.MOD_ID)) {
+            CombatRollCompat.register();
+        }
+        //?}
+        //? if epicfight {
+        if (ModList.get().isLoaded(EpicFightCompat.MOD_ID)) {
+            EpicFightCompat.register();
+        }
+        //?}
+    }
+    *///?}
     //?} else {
     /*public MixEnergy(IEventBus modEventBus, ModContainer modContainer) {
         MixEnergyConfig.register(modContainer);
+        MixEnergyAttributes.ATTRIBUTES.register(modEventBus);
+        modEventBus.addListener(MixEnergyAttributes::onEntityAttributeModification);
         MixEnergyEffects.MOB_EFFECTS.register(modEventBus);
         MixEnergyEntities.ENTITY_TYPES.register(modEventBus);
         PlayerEnergyProvider.ATTACHMENT_TYPES.register(modEventBus);
@@ -65,6 +140,11 @@ public class MixEnergy {
         //? if combatroll {
         if (ModList.get().isLoaded(CombatRollCompat.MOD_ID)) {
             CombatRollCompat.register();
+        }
+        //?}
+        //? if epicfight {
+        if (ModList.get().isLoaded(EpicFightCompat.MOD_ID)) {
+            EpicFightCompat.register();
         }
         //?}
     }
@@ -88,8 +168,10 @@ public class MixEnergy {
     }
     *///?}
 
+    //? if neoforge || <1.21.6 {
     @SubscribeEvent
     public void onRegisterCommands(RegisterCommandsEvent event) {
         EnergyCommands.register(event.getDispatcher());
     }
+    //?}
 }

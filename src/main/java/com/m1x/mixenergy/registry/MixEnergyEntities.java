@@ -15,7 +15,8 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 *///?}
 //? if >=1.21.2 {
-/*import net.minecraft.resources.ResourceKey;
+/*import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 *///?}
 
 public final class MixEnergyEntities {

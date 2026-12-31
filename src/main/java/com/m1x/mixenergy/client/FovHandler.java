@@ -7,7 +7,11 @@ import net.minecraft.client.player.LocalPlayer;
 //? if forge {
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ComputeFovModifierEvent;
+//? if <1.21.6 {
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+//?} else {
+/*import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+*///?}
 import net.minecraftforge.fml.common.Mod;
 //?} else {
 /*import net.neoforged.api.distmarker.Dist;

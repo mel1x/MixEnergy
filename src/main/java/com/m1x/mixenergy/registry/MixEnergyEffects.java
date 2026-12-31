@@ -65,4 +65,16 @@ public final class MixEnergyEffects {
         /*return new MobEffectInstance(MIX_ENERGY_SLOWNESS, durationTicks, 0, false, true, true);
         *///?}
     }
+
+    public static boolean clearFatigue(LivingEntity entity) {
+        //? if forge {
+        //? if <1.20.5 {
+        return entity.removeEffect(MIX_ENERGY_SLOWNESS.get());
+        //?} else {
+        /*return entity.removeEffect(MIX_ENERGY_SLOWNESS.getHolder().orElseThrow());
+        *///?}
+        //?} else {
+        /*return entity.removeEffect(MIX_ENERGY_SLOWNESS);
+        *///?}
+    }
 }

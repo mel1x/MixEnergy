@@ -4,16 +4,27 @@ import com.m1x.mixenergy.MixEnergy;
 import net.minecraft.world.entity.player.Player;
 //? if forge {
 import net.minecraft.core.Direction;
+//? if >=1.21 {
+/*import net.minecraft.core.HolderLookup;
+*///?}
 import net.minecraft.nbt.CompoundTag;
+//? if <1.21.11 {
 import net.minecraft.resources.ResourceLocation;
+//?} else {
+/*import net.minecraft.resources.Identifier;
+*///?}
+//? if <1.21.6 {
 import net.minecraft.world.entity.Entity;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+//?} else {
+/*import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+*///?}
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.capabilities.CapabilityManager;
 import net.minecraftforge.common.capabilities.CapabilityToken;
 import net.minecraftforge.common.capabilities.ICapabilitySerializable;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.AttachCapabilitiesEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 //?} else {
 /*import net.neoforged.neoforge.attachment.AttachmentType;
@@ -34,7 +45,11 @@ import java.util.function.Supplier;
 public class PlayerEnergyProvider implements ICapabilitySerializable<CompoundTag> {
     public static final Capability<PlayerEnergyData> PLAYER_ENERGY =
             CapabilityManager.get(new CapabilityToken<>() {});
+    //? if <1.21.11 {
     public static final ResourceLocation IDENTIFIER = MixEnergy.id("player_energy");
+    //?} else {
+    /*public static final Identifier IDENTIFIER = MixEnergy.id("player_energy");
+    *///?}
 
     private final PlayerEnergyData data = new PlayerEnergyData();
     private final LazyOptional<PlayerEnergyData> optional = LazyOptional.of(() -> data);
@@ -45,7 +60,11 @@ public class PlayerEnergyProvider implements ICapabilitySerializable<CompoundTag
     }
 
     @SubscribeEvent
+    //? if <1.21.6 {
     public static void attachCapability(AttachCapabilitiesEvent<Entity> event) {
+    //?} else {
+    /*public static void attachCapability(AttachCapabilitiesEvent.Entities event) {
+    *///?}
         if (event.getObject() instanceof Player) {
             PlayerEnergyProvider provider = new PlayerEnergyProvider();
             event.addCapability(IDENTIFIER, provider);
@@ -62,6 +81,7 @@ public class PlayerEnergyProvider implements ICapabilitySerializable<CompoundTag
         return PLAYER_ENERGY.orEmpty(capability, optional);
     }
 
+    //? if <1.21 {
     @Override
     public CompoundTag serializeNBT() {
         CompoundTag tag = new CompoundTag();
@@ -73,6 +93,19 @@ public class PlayerEnergyProvider implements ICapabilitySerializable<CompoundTag
     public void deserializeNBT(CompoundTag tag) {
         data.loadNBTData(tag);
     }
+    //?} else {
+    /*@Override
+    public CompoundTag serializeNBT(HolderLookup.Provider registryAccess) {
+        CompoundTag tag = new CompoundTag();
+        data.saveNBTData(tag);
+        return tag;
+    }
+
+    @Override
+    public void deserializeNBT(HolderLookup.Provider registryAccess, CompoundTag tag) {
+        data.loadNBTData(tag);
+    }
+    *///?}
 }
 //?} else {
 /*public final class PlayerEnergyProvider {

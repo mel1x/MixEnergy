@@ -2,7 +2,7 @@
 
 The **MixEnergy Mod** introduces a unique mechanic to Minecraft: **player energy**. This energy system adds a new layer of challenge and strategy by making energy a consumable resource for various actions. 
 
-**Supported versions:** Minecraft 1.20.1–1.20.4 and 1.20.6 (Forge) and 1.21–1.21.11 plus 26.1–26.4.1 (NeoForge).
+**Supported versions (32 builds):** Forge (`1.20.1–1.20.4`, `1.20.6`, `1.21.1`, `1.21.3–1.21.6`, `1.21.8`, `1.21.10–1.21.11`, `26.1.1–26.4.1`) and NeoForge (`1.21–1.21.11`, `26.1–26.4.1`).
 See [BUILDING.md](BUILDING.md) for the full target list and the multi-version build workflow.
 
 <p align="center">
@@ -22,8 +22,12 @@ See [BUILDING.md](BUILDING.md) for the full target list and the multi-version bu
 - **Food and Drink Restore Energy**: Finishing any food, potion or drink restores energy.
   The amount is configurable, and setting it to `0` turns the mechanic off.
 
-- **Energy Bar Skins**: The HUD bar ships in three looks — **Classic**, **Aqua** and
-  **Amethyst** — picked in the mod's interface settings, which preview the bar itself.
+- **Energy Bar Skins**: The HUD bar ships in four looks — **Classic**, **Aqua**,
+  **Amethyst**, and **Emerald** — picked in the redesigned mod settings screen, which previews each bar live.
+
+- **Custom Player Attributes & Vanilla Synergies**: Syncable attributes (`mixenergy:max_energy`, `mixenergy:energy_cost_multiplier`, `mixenergy:energy_regen_multiplier`) plus enchantment and potion synergies.
+
+- **Optional Mod Compatibility**: Built-in optional support for **Combat Roll**, **Better Combat**, and **Epic Fight** (`1.20.1` Forge & `1.21.1` NeoForge), including blocking dodges/rolls during Fatigue.
 
 - **Energy Commands**:
   - `/setEnergy <value> <player:optional>`: Set a specific player's energy level. If no player is specified, it defaults to the executing player.
@@ -88,8 +92,8 @@ energyBarSkin = "DEFAULT"
 ```
 
 Available positions are `ABOVE_HOTBAR`, `TOP_LEFT`, `TOP_RIGHT`, `TOP_CENTER`,
-`BOTTOM_LEFT`, and `BOTTOM_RIGHT`. Available skins are `DEFAULT`, `AQUA` and
-`AMETHYST`;
+`BOTTOM_LEFT`, and `BOTTOM_RIGHT`. Available skins are `DEFAULT`, `AQUA`,
+`AMETHYST`, and `EMERALD`.
 
 
 ## Gameplay Impact
